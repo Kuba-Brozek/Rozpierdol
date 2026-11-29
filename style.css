@@ -1741,7 +1741,6 @@ html[data-accent="oliwka"] .auth-link.dim { color: #ffe4ec; }
   position: sticky;
   bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px) + 12px + var(--rest-h, 0px));
   z-index: 5;
-  background: var(--surface);
   box-shadow: 0 6px 20px rgb(0 0 0 / .18);
   transition: bottom .2s ease;
 }
@@ -2003,3 +2002,20 @@ html[data-accent="xmas"] #wdone .wdone-ic::before { content: "🎅"; font-size: 
 .qz-end .qz-big { font-size: 56px; line-height: 1; }
 .qz-end b { font: 800 34px/1.1 var(--num); }
 .qz-end p { margin: 4px 0 0; }
+
+/* przeciągnij w dół, żeby odświeżyć: kółko wyjeżdża spod górnego paska */
+#ptr {
+  position: fixed; left: 50%; z-index: 19; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h));
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--muted); box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+  border: 1px solid var(--line); opacity: 0; transform: translate(-50%, -50px);
+}
+#ptr .ptr-ic { font: 700 22px/1 var(--num); }
+#ptr.ready { color: var(--accent); }
+#ptr.spin .ptr-ic { color: var(--accent); animation: ptr-spin .7s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+html, body { overscroll-behavior-y: contain; }
+
+/* widok kompaktowy treningu: ćwiczenia bliżej siebie (zamiast zwykłego odstępu 20px) */
+.ex-card.compact + .ex-card.compact { margin-top: -14px; }

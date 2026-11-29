@@ -126,7 +126,7 @@
 
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
     padding: 4px;
     border-radius: 12px;
@@ -147,6 +147,13 @@
     background: var(--surface);
     color: var(--fg);
     box-shadow: 0 1px 4px rgb(0 0 0 / .12);
+  }
+
+  .note.warn {
+    color: var(--fg);
+    background: var(--surface-2);
+    padding: 10px 12px;
+    border-radius: 12px;
   }
 
   .note {
@@ -182,11 +189,15 @@
     <div class="tabs" role="group" aria-label="Telefon">
       <button type="button" data-os="ios" aria-pressed="true">iPhone</button>
       <button type="button" data-os="android" aria-pressed="false">Android</button>
+      <button type="button" data-os="samsung" aria-pressed="false">Samsung</button>
     </div>
+
+    <p class="note warn">Ważne: instalujesz <b>apkę</b>, nie tę instrukcję. Najpierw stuknij <b>Otwórz apkę</b>, a dopiero na ekranie apki zrób kroki poniżej.</p>
+    <a class="btn" href="./">Otwórz apkę</a>
 
     <div data-for="ios">
       <ol>
-        <li>Otwórz tę stronę w <b>Safari</b>.</li>
+        <li>Otwórz apkę w <b>Safari</b> (przycisk wyżej).</li>
         <li>Stuknij przycisk <b>Udostępnij</b> (kwadrat ze strzałką w górę) na dolnym pasku.</li>
         <li>Przewiń w dół i wybierz <b>Do ekranu początkowego</b>.</li>
         <li>Stuknij <b>Dodaj</b>. Ikona Rozpierdolu pojawi się na ekranie telefonu.</li>
@@ -195,12 +206,22 @@
 
     <div data-for="android" hidden>
       <ol>
-        <li>Otwórz tę stronę w <b>Chrome</b>.</li>
+        <li>Otwórz apkę w <b>Chrome</b> (przycisk wyżej).</li>
         <li>Stuknij <b>⋮</b> w prawym górnym rogu.</li>
         <li>Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.</li>
         <li>Potwierdź. Ikona Rozpierdolu pojawi się na ekranie telefonu.</li>
       </ol>
       <p class="note">Na telefonach Xiaomi (MIUI, HyperOS) użyj Chrome, a nie wbudowanej przeglądarki Mi. Jeśli zobaczysz błąd 404, sprawdź, czy adres to dokładnie kuba-brozek.github.io/Rozpierdol/ (z dużym R).</p>
+    </div>
+
+    <div data-for="samsung" hidden>
+      <ol>
+        <li>Otwórz apkę w przeglądarce <b>Samsung Internet</b> (przycisk wyżej).</li>
+        <li>Stuknij menu na dolnym pasku przeglądarki: <b>trzy kropki</b> w lewym dolnym rogu ekranu (w niektórych wersjach <b>☰</b> po prawej).</li>
+        <li>Wybierz <b>Dodaj stronę do</b>.</li>
+        <li>Wybierz <b>Zainstaluj jako aplikację internetową</b> (albo <b>Ekran startowy</b>) i potwierdź.</li>
+      </ol>
+      <p class="note">Jeśli przyciski są w innym miejscu, poszukaj menu na dolnym pasku przeglądarki. Układ zależy od wersji przeglądarki i ustawień.</p>
     </div>
 
     <p class="note">Potem otwieraj apkę z ikony na ekranie. Działa jak zwykła aplikacja, także bez internetu.</p>
@@ -256,7 +277,9 @@
     b.addEventListener('click', () => showOs(b.dataset.os));
   });
 
-  if (/android/i.test(navigator.userAgent)) {
+  if (/SamsungBrowser/i.test(navigator.userAgent)) {
+    showOs('samsung');
+  } else if (/android/i.test(navigator.userAgent)) {
     showOs('android');
   }
 </script>

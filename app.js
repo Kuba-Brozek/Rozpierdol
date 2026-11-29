@@ -386,6 +386,167 @@ function scrollsSideways(el) {
   });
 }
 
+/* ---- przeciągnij w dół na samej górze ekranu = odśwież ----
+   dane i tak aktualizują się same, ale gest daje poczucie świeżych danych:
+   zalogowany → synchronizacja z chmurą i powiadomień, zawsze → przerysowanie ekranu */
+const PTR_SKIP = 'input, textarea, select, canvas, [contenteditable], .sets, .no-swipe';
+const PTR_MAX = 110;    // dalej kółko już nie jedzie
+const PTR_TRIGGER = 70; // od tej odległości puszczenie odświeża
+
+{
+  let sy = null;
+  let sx = 0;
+  let dy = 0;
+  let pulling = false;
+  let busy = false;
+  let el = null;
+
+  const box = () => {
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ptr';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<span class="ptr-ic">↻</span>';
+      document.body.appendChild(el);
+    }
+    return el;
+  };
+
+  const blocked = e => e.touches.length !== 1
+    || busy
+    || window.scrollY > 0
+    || DRAG.on
+    || !$('#sheet').hidden
+    || document.querySelector('#wdone, #policy, #auth, #lock, #splash')
+    || e.target.closest(PTR_SKIP);
+
+  // treść ekranu jedzie lekko w dół za palcem
+  const moveMain = (y, animate) => {
+    const m = $('main');
+    m.style.transition = animate ? 'transform .25s ease' : 'none';
+    m.style.transform = y ? `translateY(${y}px)` : '';
+  };
+
+  const show = d => {
+    const b = box();
+    const p = Math.min(1, d / PTR_TRIGGER);
+    b.style.transition = 'none';
+    b.style.opacity = String(p);
+    b.style.transform = `translate(-50%, ${Math.min(d, PTR_MAX) - 50}px) rotate(${d * 3}deg)`;
+    b.classList.toggle('ready', d >= PTR_TRIGGER);
+    moveMain(Math.min(d, PTR_MAX) * 0.6, false);
+  };
+
+  const hide = () => {
+    if (!el) {
+      return;
+    }
+    el.style.transition = 'transform .25s ease, opacity .25s ease';
+    el.style.transform = 'translate(-50%, -50px)';
+    el.style.opacity = '0';
+    el.classList.remove('ready', 'spin');
+    moveMain(0, true);
+  };
+
+  const refresh = async () => {
+    busy = true;
+    const b = box();
+    b.style.transition = 'transform .2s ease';
+    b.style.transform = `translate(-50%, ${PTR_TRIGGER - 40}px)`;
+    b.classList.add('spin');
+    moveMain(PTR_TRIGGER * 0.6, true);
+    if (navigator.vibrate) {
+      navigator.vibrate(10);
+    }
+
+    const t0 = Date.now();
+    let msg = 'Wszystko aktualne';
+    try {
+      if (typeof SY !== 'undefined' && SY.session && typeof syncNow === 'function') {
+        if (!navigator.onLine) {
+          msg = 'Brak internetu. Pokazuję dane z telefonu';
+        } else {
+          await syncNow();
+          if (SY.status === 'error') {
+            msg = 'Nie udało się połączyć z chmurą';
+          }
+        }
+        if (typeof checkShareNotifs === 'function') {
+          checkShareNotifs(true);
+        }
+      }
+      rerender();
+    } catch (e) {
+      console.error(e);
+    }
+    // kółko kręci się chwilę nawet przy błyskawicznej odpowiedzi — inaczej nie widać, że coś się stało
+    const wait = Math.max(0, 700 - (Date.now() - t0));
+    setTimeout(() => {
+      hide();
+      busy = false;
+      toast(msg);
+    }, wait);
+  };
+
+  document.addEventListener('touchstart', e => {
+    sy = null;
+    pulling = false;
+    dy = 0;
+    if (blocked(e)) {
+      return;
+    }
+    sy = e.touches[0].clientY;
+    sx = e.touches[0].clientX;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (sy == null) {
+      return;
+    }
+    const t = e.touches[0];
+    const my = t.clientY - sy;
+    const mx = t.clientX - sx;
+    if (!pulling) {
+      // tylko wyraźny ruch w dół, na samej górze strony; ruch w bok zostaje dla przesuwania zakładek
+      if (my < 0 || Math.abs(mx) > Math.abs(my) || window.scrollY > 0) {
+        if (Math.abs(my) > 10 || Math.abs(mx) > 10) {
+          sy = null;
+        }
+        return;
+      }
+      if (my < 12) {
+        return;
+      }
+      pulling = true;
+    }
+    e.preventDefault();
+    dy = (my - 12) * 0.55; // opór, jak w natywnych apkach
+    show(dy);
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    if (sy == null) {
+      return;
+    }
+    sy = null;
+    if (!pulling) {
+      return;
+    }
+    if (dy >= PTR_TRIGGER) {
+      refresh();
+    } else {
+      hide();
+    }
+  });
+
+  document.addEventListener('touchcancel', () => {
+    if (pulling && !busy) {
+      hide();
+    }
+    sy = null;
+  });
+}
+
 function rerender() {
   ({ start: renderStart, kalendarz: renderKalendarz, dieta: renderDieta, cialo: renderCialo, miesnie: renderMiesnie, trening: renderTrening, plany: renderPlany, cwiczenia: renderCw, wiecej: renderWiecej })[UI.tab]();
 
@@ -2082,7 +2243,7 @@ function renderTrening() {
       </section>`;
     }).join('')}
     ${A.ex.length ? '' : `<div class="card empty"><strong>${editing ? 'Brak ćwiczeń' : 'Trening trwa'}</strong><span>Dodaj ${editing ? '' : 'pierwsze '}ćwiczenie.</span></div>`}
-    <button class="btn block t-add-sticky" type="button" id="t-add">+ Dodaj ćwiczenie</button>
+    <button class="btn primary block t-add-sticky" type="button" id="t-add">+ Dodaj ćwiczenie</button>
     <div class="btns"><button class="btn danger" type="button" id="t-cancel">${editing ? 'Odrzuć zmiany' : 'Odrzuć'}</button><button class="btn primary" type="button" id="t-finish">Zapisz trening</button></div>`;
   const dateInp = $('#t-date', body);
   if (dateInp) dateInp.onchange = () => { if (dateInp.value) { A.date = dateInp.value; save(); } };
@@ -3987,13 +4148,24 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.25.2';
+const APP_VERSION = '1.26.0';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
    S.seenLog = numer ostatniego obejrzanego wydania (synchronizuje się z kontem, więc okno nie wyskakuje na każdym telefonie osobno).
    Po aktualizacji okno pokazuje wszystkie wydania, których ktoś jeszcze nie widział. */
 const CHANGELOG = [
+  {
+    id: 26,
+    v: '1.26.0',
+    t: 'Przeciągnij, żeby odświeżyć',
+    items: [
+      'Na samej górze ekranu przeciągnij palcem w dół, żeby odświeżyć. Na koncie apka od razu sprawdza chmurę i udostępnione rzeczy.',
+      'Przycisk „+ Dodaj ćwiczenie” w trwającym treningu ma kolor twojego motywu.',
+      'W kompaktowym widoku treningu ćwiczenia są bliżej siebie.',
+      'Instrukcja instalacji ma kroki dla przeglądarki Samsunga i przypomina, żeby instalować apkę, a nie samą instrukcję.',
+    ],
+  },
   {
     id: 25,
     v: '1.25.0',
