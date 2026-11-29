@@ -2227,7 +2227,7 @@ function renderTrening() {
       if (compactView()) {
         const n = e.sets.filter(filled).length;
         return `<section class="ex-card compact drag-item" data-ei="${ei}">
-          <div class="head">${A.ex.length > 1 ? GRIP : ''}${thumbHTML(ex)}
+          <div class="head">${A.ex.length > 1 ? GRIP : ''}<button class="thumb-btn" type="button" data-act="hist" aria-label="Historia ćwiczenia: ${esc(exName(ex))}">${thumbHTML(ex)}</button>
             <button class="grow ex-open" type="button" data-act="open"><div class="t" style="font-weight:650">${esc(exName(ex))}</div>
               <div class="small muted">${n ? `${n}/${e.sets.length} · ${esc(setsSummary(ex, e.sets))}` : `${setsWord(e.sets.length)} · nic nie wpisane`}</div></button>
             <span class="chev" aria-hidden="true">›</span>
@@ -2236,7 +2236,7 @@ function renderTrening() {
         </section>`;
       }
       return `<section class="ex-card drag-item" data-ei="${ei}">
-        <div class="head">${A.ex.length > 1 ? GRIP : ''}${thumbHTML(ex)}
+        <div class="head">${A.ex.length > 1 ? GRIP : ''}<button class="thumb-btn" type="button" data-act="hist" aria-label="Historia ćwiczenia: ${esc(exName(ex))}">${thumbHTML(ex)}</button>
           <div class="grow"><div class="t" style="font-weight:650">${esc(exName(ex))}</div>
           <div class="small muted">${prev ? `Ostatnio (${dayLabel(prev.date)}): ${setsSummary(ex, prev.sets)}` : 'Pierwszy raz'}</div></div>
           <button class="icon-btn" type="button" data-act="more" aria-label="Opcje ćwiczenia: zamień, co wpisujesz">${MORE_ICON}</button>
@@ -2258,6 +2258,7 @@ function renderTrening() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const ei = +b.closest('[data-ei]').dataset.ei;
     if (b.dataset.act === 'open') { exDetail(ei); return; }
+    if (b.dataset.act === 'hist') { showExHistory(A.ex[ei].id); return; }
     if (b.dataset.act === 'rm') {
       const n = A.ex[ei].sets.filter(filled).length;
       // w kompaktowym widoku serii nie widać, więc przy wpisanych seriach pytamy
@@ -4157,7 +4158,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.26.1';
+const APP_VERSION = '1.26.2';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
