@@ -1058,10 +1058,11 @@ function renderShareCard(card) {
     </form>
     ${SY.shareErr ? `<p class="small" style="margin:0;color:var(--bad)">Nie udało się zapisać udostępnienia: ${esc(SY.shareErr)}</p>` : ''}
     <hr class="sep">
-    <h2>Udostępnione mi</h2>
-    <div id="shared-me" class="view" style="gap:10px">
-      <button class="btn" type="button" id="shared-load">Pokaż, co inni mi udostępnili</button>
-    </div>`;
+    <div class="row shared-head">
+      <h2 style="margin:0">Udostępnione mi</h2>
+      <button class="link" type="button" id="shared-load">↻ Odśwież</button>
+    </div>
+    <div id="shared-me" class="view" style="gap:10px"></div>`;
 
   // zapis zmiany jednej osoby: od razu do chmury (bez czekania na synchronizację)
   const pushNow = async (p, okMsg) => {
@@ -1138,7 +1139,28 @@ function renderShareCard(card) {
     pushNow(p, 'Udostępniono: ' + email);
   });
 
-  card.querySelector('#shared-load').onclick = () => loadSharedWithMe(card.querySelector('#shared-me'));
+  // lista ładuje się sama przy wejściu w Ustawienia; przycisk w nagłówku pobiera ją od nowa
+  const sharedBox = card.querySelector('#shared-me');
+  const refreshBtn = card.querySelector('#shared-load');
+  refreshBtn.onclick = () => loadSharedWithMe(sharedBox, refreshBtn);
+  loadSharedWithMe(sharedBox, refreshBtn, true);
+}
+
+// ostatnio pobrana lista „Udostępnione mi” (żeby po przerysowaniu karty nie znikała i nie mrugała)
+let sharedCache = null; // { uid, list, at }
+const SHARED_FRESH = 60 * 1000;
+
+function drawSharedList(box, list) {
+  if (!list.length) {
+    box.innerHTML = '<p class="muted small" style="margin:0">Nikt jeszcze niczego ci nie udostępnił. Poproś tę osobę, żeby w swoich Ustawieniach → Udostępnianie dopisała twój e-mail.</p>';
+    return;
+  }
+  box.innerHTML = `<div class="list">${list.map((x, i) => {
+    const w = x.data.what || {};
+    const parts = [w.weights && 'waga', w.plans && plural((x.data.plans || []).length, 'plan', 'plany', 'planów'), w.fav && plural((x.data.fav || []).length, 'ulubione', 'ulubione', 'ulubionych'), w.workouts && plural((x.data.workouts || []).length, 'trening', 'treningi', 'treningów')].filter(Boolean).join(' · ');
+    return `<button class="li" type="button" data-sh="${i}"><div class="grow"><div class="t">${esc(shareOwnerLabel(x))}</div><div class="s">${parts}</div></div><span class="chev" aria-hidden="true">›</span></button>`;
+  }).join('')}</div>`;
+  box.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => showShared(list[+b.dataset.sh]));
 }
 
 // okno jednej osoby: co widzi + zabranie dostępu
@@ -1183,8 +1205,30 @@ function editSharePerson(i, card, pushNow) {
 }
 
 
-async function loadSharedWithMe(box) {
-  box.innerHTML = '<p class="muted small" style="margin:0">Sprawdzam…</p>';
+// auto = wejście w Ustawienia: świeżą listę z pamięci pokazujemy od razu, bez pytania chmury
+async function loadSharedWithMe(box, btn, auto) {
+  if (!SY.session) {
+    return;
+  }
+  const mine = sharedCache && sharedCache.uid === SY.session.uid ? sharedCache : null;
+  if (mine) {
+    drawSharedList(box, mine.list); // stara lista zostaje na ekranie, póki nie przyjdzie nowa
+    if (auto && Date.now() - mine.at < SHARED_FRESH) {
+      return;
+    }
+  } else {
+    box.innerHTML = '<p class="muted small" style="margin:0">Sprawdzam…</p>';
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Odświeżam…';
+  }
+  const done = () => {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '↻ Odśwież';
+    }
+  };
   try {
     if (!await emailVerified()) {
       box.innerHTML = `<p class="small" style="margin:0">Żeby oglądać cudze dane, potwierdź najpierw swój e-mail <b>${esc(SY.session.email)}</b>. To chroni przed podszyciem się pod ciebie.</p>
@@ -1194,22 +1238,27 @@ async function loadSharedWithMe(box) {
         try { await sendVerifyEmail(); box.querySelector('#ver-msg').textContent = 'Wysłane. Otwórz maila od Firebase, kliknij link, wróć tu i stuknij „Już potwierdziłem”. Sprawdź też spam.'; }
         catch (e) { box.querySelector('#ver-msg').textContent = e.message; }
       };
-      box.querySelector('#ver-check').onclick = async () => { await refreshTokenNow(); loadSharedWithMe(box); };
+      box.querySelector('#ver-check').onclick = async () => { await refreshTokenNow(); loadSharedWithMe(box, btn); };
+      done();
       return;
     }
     const list = await listSharedWithMe();
-    if (!list.length) { box.innerHTML = '<p class="muted small" style="margin:0">Nikt jeszcze niczego ci nie udostępnił. Poproś tę osobę, żeby w swoich Ustawieniach → Udostępnianie dopisała twój e-mail.</p><button class="btn" type="button" id="shared-load">Sprawdź ponownie</button>'; box.querySelector('#shared-load').onclick = () => loadSharedWithMe(box); return; }
-    box.innerHTML = `<div class="list">${list.map((x, i) => {
-      const w = x.data.what || {};
-      const parts = [w.weights && 'waga', w.plans && plural((x.data.plans || []).length, 'plan', 'plany', 'planów'), w.fav && plural((x.data.fav || []).length, 'ulubione', 'ulubione', 'ulubionych'), w.workouts && plural((x.data.workouts || []).length, 'trening', 'treningi', 'treningów')].filter(Boolean).join(' · ');
-      return `<button class="li" type="button" data-sh="${i}"><div class="grow"><div class="t">${esc(shareOwnerLabel(x))}</div><div class="s">${parts}</div></div><span class="chev" aria-hidden="true">›</span></button>`;
-    }).join('')}</div>`;
-    box.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => showShared(list[+b.dataset.sh]));
+    sharedCache = { uid: SY.session.uid, list, at: Date.now() };
+    if (box.isConnected) {
+      drawSharedList(box, list);
+    }
   } catch (e) {
     const rulesHint = /odmówił dostępu|PERMISSION/i.test(e.message) ? ' Możliwe, że w Firebase brakuje nowych reguł udostępniania (instrukcja w FIREBASE.md).' : '';
-    box.innerHTML = `<p class="small" style="margin:0;color:var(--bad)">${esc(e.message)}${rulesHint}</p><button class="btn" type="button" id="shared-load">Spróbuj ponownie</button>`;
-    box.querySelector('#shared-load').onclick = () => loadSharedWithMe(box);
+    // przy błędzie zostaw starą listę (jeśli była) i dopisz pod nią komunikat
+    const msg = `<p class="small" style="margin:0;color:var(--bad)">${esc(e.message)}${rulesHint}</p>`;
+    if (mine) {
+      drawSharedList(box, mine.list);
+      box.insertAdjacentHTML('beforeend', msg);
+    } else {
+      box.innerHTML = msg;
+    }
   }
+  done();
 }
 
 function showShared(x) {

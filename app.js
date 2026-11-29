@@ -475,6 +475,9 @@ const PTR_TRIGGER = 70; // od tej odległości puszczenie odświeża
           checkShareNotifs(true);
         }
       }
+      if (typeof sharedCache !== 'undefined' && sharedCache) {
+        sharedCache.at = 0; // „Udostępnione mi” też pobierz od nowa
+      }
       rerender();
     } catch (e) {
       console.error(e);
@@ -2280,6 +2283,12 @@ const setCompactView = on => { try { localStorage.setItem('rozpierdol-kompakt', 
 // Tryb usuwania serii: numer ćwiczenia (ei), w którym zamiast ✓ są czerwone ✕ przy każdej serii
 let setDelEi = null;
 
+// podpowiedź o numerze serii tylko pod pierwszym ćwiczeniem siłowym — pod każdym zajmowała za dużo miejsca
+function hintHere(ei) {
+  const list = (S.active && S.active.ex) || [];
+  return ei === list.findIndex(x => !isCardio(EXMAP[x.id]));
+}
+
 function setsEditorHTML(e, prev, ei) {
   const ex = EXMAP[e.id], fs = exFields(e.id).map(f => FIELD[f]);
   const delMode = setDelEi === ei && e.sets.length > 0;
@@ -2311,7 +2320,7 @@ function setsEditorHTML(e, prev, ei) {
           <span class="set-links"><button class="link" type="button" data-act="add">+ Seria</button>${e.sets.length && !isCardio(ex) ? ' <button class="link" type="button" data-act="adddrop">+ Drop</button>' : ''}</span>
           ${e.sets.length ? '<button class="link" type="button" data-act="delmode" style="color:var(--muted)">Usuń serię</button>' : ''}
         </div>`}
-    ${!delMode && e.sets.length && !isCardio(ex) && !e.sets.some(s => s.drop) ? '<p class="muted small" style="margin:0">Stuknij numer serii, żeby dodać do niej dropset albo ją usunąć.</p>' : ''}`;
+    ${!delMode && e.sets.length && !isCardio(ex) && !e.sets.some(s => s.drop) && hintHere(ei) ? '<p class="muted small" style="margin:0">Stuknij numer serii, żeby dodać do niej dropset albo ją usunąć.</p>' : ''}`;
 }
 /* ---- Dropsety przypisane do serii ----
    Seria „matka” to zwykła seria, a jej dropsety to kolejne wiersze z drop: true zaraz pod nią. */
@@ -4148,7 +4157,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.26.0';
+const APP_VERSION = '1.26.1';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).

@@ -2017,5 +2017,6 @@ html[data-accent="xmas"] #wdone .wdone-ic::before { content: "🎅"; font-size: 
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 html, body { overscroll-behavior-y: contain; }
 
-/* widok kompaktowy treningu: ćwiczenia bliżej siebie (zamiast zwykłego odstępu 20px) */
+/* edycja treningu: ćwiczenia bliżej siebie niż zwykłe bloki (pełny widok 12px, kompaktowy 6px zamiast 20px) */
+.ex-card + .ex-card { margin-top: -8px; }
 .ex-card.compact + .ex-card.compact { margin-top: -14px; }
