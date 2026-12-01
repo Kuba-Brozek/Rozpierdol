@@ -724,10 +724,14 @@ html[data-accent="oliwka"] .auth-link.dim { color: #ffe4ec; }
 
 /* seria ważenia */
 .streak {
+  line-height: 1.35;
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
+.streak .st-txt { min-width: 0; }
+.streak .st-hint { display: block; }
 
 .streak .flame {
   font-size: 16px;

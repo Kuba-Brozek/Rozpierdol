@@ -537,14 +537,15 @@ function weighStreakHTML() {
     return '';
   }
 
+  // dopisek w osobnej linii pod spodem — w jednym wierszu z resztą zawijał się w dziwne kolumny
   const hint = s.today
     ? ''
-    : ' · <span class="muted">zważ się dziś, żeby nie przerwać</span>';
+    : '<span class="st-hint muted">Zważ się dziś, żeby nie przerwać</span>';
 
   return `
     <div class="streak small">
       <span class="flame" aria-hidden="true">🔥</span>
-      <b class="num">${s.n}</b> dni ważenia z rzędu${hint}
+      <span class="st-txt"><b class="num">${s.n}</b> dni ważenia z rzędu${hint}</span>
     </div>`;
 }
 
