@@ -3092,10 +3092,10 @@ function renderPlany() {
         <div class="s">${planSummary(p)}</div></div>
         <span class="chev" aria-hidden="true">›</span>
       </button>`).join('')}</div>
-    <p class="muted small" style="margin:0">Stuknij plan, żeby go edytować. Plan wybierasz w zakładce Trening przy „Rozpocznij trening”.</p>`
+    <p class="muted small" style="margin:0">Stuknij plan, żeby go przejrzeć albo edytować. Plan wybierasz w zakładce Trening przy „Rozpocznij trening”.</p>`
     : `<div class="card empty"><strong>Nie masz jeszcze planów</strong><span>Ułóż plan, np. „Push”, „Nogi” albo „FBW A”. Na starcie treningu wybierzesz go, a ćwiczenia i liczba serii same się wpiszą.</span><button class="btn primary" type="button" id="plan-new2">Ułóż pierwszy plan</button></div>`);
   const n2 = $('#plan-new2', body); if (n2) n2.onclick = () => editPlan(null);
-  $$('[data-plan]', body).forEach(b => b.onclick = () => editPlan(b.dataset.plan));
+  $$('[data-plan]', body).forEach(b => b.onclick = () => viewPlan(b.dataset.plan));
 }
 $('#plan-new').addEventListener('click', () => editPlan(null));
 const setsWord = n => n + (n === 1 ? ' seria' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? ' serie' : ' serii');
@@ -3131,6 +3131,51 @@ function startWorkoutSheet() {
     const np = $('#start-newplan', b); if (np) np.onclick = () => { setTab('plany'); editPlan(null); };
   });
 }
+/* ---- przegląd planu (bez edycji): zwarta lista, żeby na jednym zrzucie ekranu było widać cały plan ----
+   stuknięcie ćwiczenia = jego historia, „Edytuj” = edytor planu */
+function viewPlan(id) {
+  const p = S.plans.find(x => x.id === id);
+  if (!p) {
+    return;
+  }
+  const sets = p.ex.reduce((s, e) => s + (e.sets || 0), 0);
+  openSheet(p.name, `
+    <div class="row pv-head">
+      <span class="muted small">${exCount(p.ex.length)} · ${setsWord(sets)}</span>
+      <button class="btn pv-edit" type="button" id="pv-edit">✏️ Edytuj</button>
+    </div>
+    <ol class="pv-list">${p.ex.map((e, i) => {
+      const ex = EXMAP[e.id];
+      return `
+        <li>
+          <button class="pv-row" type="button" data-pv="${esc(e.id)}">
+            <span class="pv-no">${i + 1}</span>
+            ${thumbHTML(ex, 'thumb pv-thumb')}
+            <span class="pv-name">${esc(exName(ex))}</span>
+            <span class="pv-sets num">${setsWord(e.sets)}</span>
+          </button>
+        </li>`;
+    }).join('')}</ol>
+    <p class="muted small" style="margin:0">Stuknij ćwiczenie, żeby zobaczyć jego historię.</p>
+    ${S.active ? '' : '<button class="btn primary block" type="button" id="pv-start">Zacznij trening z tym planem</button>'}`, b => {
+    $('#pv-edit', b).onclick = () => {
+      editPlan(id);
+      SHEET_BACK = () => viewPlan(id);
+    };
+    const st = $('#pv-start', b);
+    if (st) {
+      st.onclick = () => startWorkout(p);
+    }
+    b.addEventListener('click', ev => {
+      const r = ev.target.closest('[data-pv]');
+      if (r) {
+        showExHistory(r.dataset.pv);
+        SHEET_BACK = () => viewPlan(id);
+      }
+    });
+  });
+}
+
 function editPlan(id, draft) {
   const orig = id ? S.plans.find(p => p.id === id) : null;
   const D = draft || (orig ? JSON.parse(JSON.stringify(orig)) : { id: 'p_' + uid(), name: '', ex: [] });
@@ -4158,13 +4203,22 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.26.3';
+const APP_VERSION = '1.27.0';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
    S.seenLog = numer ostatniego obejrzanego wydania (synchronizuje się z kontem, więc okno nie wyskakuje na każdym telefonie osobno).
    Po aktualizacji okno pokazuje wszystkie wydania, których ktoś jeszcze nie widział. */
 const CHANGELOG = [
+  {
+    id: 27,
+    v: '1.27.0',
+    t: 'Przegląd planu',
+    items: [
+      'Stuknięcie planu otwiera teraz zwarty przegląd: wszystkie ćwiczenia z liczbą serii na jednym ekranie, dobre do zrzutu ekranu.',
+      'Edycję otwierasz przyciskiem „✏️ Edytuj”, a stuknięcie ćwiczenia pokazuje jego historię.',
+    ],
+  },
   {
     id: 26,
     v: '1.26.0',

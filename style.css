@@ -2028,3 +2028,21 @@ html, body { overscroll-behavior-y: contain; }
 /* obrazek ćwiczenia w edycji treningu = przycisk historii ćwiczenia */
 .thumb-btn { flex: none; padding: 0; border: 0; background: none; border-radius: 12px; cursor: pointer; line-height: 0; }
 .thumb-btn:active { transform: scale(.94); }
+
+/* przegląd planu: zwarte wiersze (na iPhonie widać co najmniej 11 ćwiczeń naraz) */
+.pv-head { gap: 8px; }
+.btn.pv-edit { padding: 6px 12px; min-height: 0; font-size: 14px; }
+.pv-list {
+  list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); overflow: hidden;
+}
+.pv-list li + li { border-top: 1px solid var(--line); }
+.pv-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px 6px 8px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.pv-no { flex: none; width: 18px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.thumb.pv-thumb { width: 34px; height: 34px; border-radius: 8px; }
+.pv-thumb.ph { display: grid; place-items: center; font-size: 16px; }
+.pv-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-sets { flex: none; font-size: 14px; font-weight: 700; color: var(--accent); }
