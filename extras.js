@@ -556,6 +556,7 @@ function weighStreakHTML() {
 const ACH_CATS = [
   ['tr', '💪 Treningi'],
   ['si', '🏋️ Siła'],
+  ['bo', '🎯 Główne boje'],
   ['re', '🏆 Rekordy'],
   ['rg', '🔥 Regularność'],
   ['ca', '🏃 Cardio'],
@@ -670,6 +671,84 @@ const BADGES = [
   { c: 'in', id: 'plan10', ic: '📚', t: 'Strateg', d: 'Ułóż 10 planów treningowych', k: 'plans', g: 10 },
   { c: 'in', id: 'share1', ic: '🤝', t: 'Drużyna', d: 'Udostępnij coś innej osobie', k: 'share', g: 1 },
 ];
+
+/* ---------- główne boje: progi ciężaru i „top x%” ----------
+   Progi ciężaru: najcięższa seria w danym boju (dowolna liczba powtórzeń).
+   „Top x%”: szacowany 1RM (wzór Epleya, serie do 12 powtórzeń) w stosunku do masy ciała, porównany
+   z popularnymi normami siłowymi (poziom średniozaawansowany ≈ lepszy niż połowa ćwiczących,
+   zaawansowany ≈ top 20%, elita ≈ top 5%). To przybliżenie, nie ranking prawdziwych użytkowników. */
+const LIFTS = [
+  { k: 'bench', n: 'Wyciskanie na ławce', ic: '🛏️', ids: ['Barbell_Bench_Press_-_Medium_Grip'], kg: [60, 80, 100, 120, 140], m: [1.0, 1.5, 2.0], f: [0.5, 0.75, 1.0] },
+  { k: 'squat', n: 'Przysiad ze sztangą', ic: '🦵', ids: ['Barbell_Squat', 'Barbell_Full_Squat'], kg: [80, 100, 140, 180], m: [1.25, 1.75, 2.5], f: [0.75, 1.25, 1.75] },
+  { k: 'dead', n: 'Martwy ciąg', ic: '🏗️', ids: ['Barbell_Deadlift'], kg: [100, 140, 180, 220], m: [1.5, 2.25, 3.0], f: [1.0, 1.5, 2.0] },
+  { k: 'ohp', n: 'Wyciskanie nad głowę', ic: '🙌', ids: ['Standing_Military_Press'], kg: [40, 60, 80], m: [0.65, 0.9, 1.2], f: [0.4, 0.55, 0.75] },
+];
+const LIFT_TIERS = [['50', 'Lepszy niż połowa', '🥉'], ['20', 'Top 20%', '🥈'], ['5', 'Top 5%', '🥇']];
+
+// aktualna masa ciała i płeć z profilu (bez nich „top x%” się nie liczy)
+function liftBody() {
+  const w = S.weights.length ? S.weights[S.weights.length - 1].w : 0;
+  const sex = S.profile && S.profile.sex;
+  return { w, sex: sex === 'm' || sex === 'f' ? sex : null };
+}
+
+function liftTarget(L, tier) {
+  const B = liftBody();
+  if (!B.w || !B.sex) {
+    return null;
+  }
+  const mult = L[B.sex][tier];
+  return { mult, kg: Math.round(mult * B.w * 2) / 2 };
+}
+
+// wartości do osiągnięć: lb_<bój> = najcięższa seria, lp_<bój>_<tier> = % drogi do progu „top x%”
+function liftVals() {
+  const out = {};
+  const B = liftBody();
+  LIFTS.forEach(L => {
+    let kg = 0;
+    let best = 0;
+    S.workouts.forEach(w => w.ex.forEach(e => {
+      if (!L.ids.includes(e.id)) {
+        return;
+      }
+      e.sets.filter(filled).forEach(s => {
+        kg = Math.max(kg, s.a || 0);
+        best = Math.max(best, e1rm(s));
+      });
+    }));
+    out['lb_' + L.k] = kg;
+    LIFT_TIERS.forEach((t, i) => {
+      const goal = B.w && B.sex ? L[B.sex][i] * B.w : 0;
+      out[`lp_${L.k}_${t[0]}`] = goal ? Math.min(100, Math.floor(best / goal * 100)) : 0;
+    });
+  });
+  return out;
+}
+
+LIFTS.forEach(L => {
+  L.kg.forEach(kg => {
+    BADGES.push({
+      c: 'bo', id: `lb_${L.k}_${kg}`, ic: L.ic,
+      t: `${L.n}: ${kg} kg`,
+      d: `Seria z ciężarem ${kg} kg lub więcej`,
+      k: 'lb_' + L.k, g: kg, u: ' kg',
+    });
+  });
+  LIFT_TIERS.forEach(([p, label, ic], i) => {
+    BADGES.push({
+      c: 'bo', id: `lp_${L.k}_${p}`, ic,
+      t: `${L.n}: ${label}`,
+      d: () => {
+        const T = liftTarget(L, i);
+        return T
+          ? `Szacowany 1RM ${fmtN(T.kg)} kg (${fmtN(T.mult)}× twojej masy ciała). Według norm siłowych to ${p === '50' ? 'więcej niż połowa ćwiczących' : `top ${p}% ćwiczących`}.`
+          : 'Uzupełnij płeć w profilu i wpisz wagę, żeby policzyć próg.';
+      },
+      k: `lp_${L.k}_${p}`, g: 100, u: '%',
+    });
+  });
+});
 
 // najdłuższa seria tygodni z wykonanym celem treningów (cała historia, nie tylko bieżąca)
 function bestWeekStreak() {
@@ -794,6 +873,7 @@ function achVals() {
   const profileFull = p.height && p.sex && p.born && p.activity && p.goalType ? 1 : 0;
 
   return {
+    ...liftVals(),
     w: S.workouts.length,
     sets,
     kg,
@@ -970,7 +1050,7 @@ function badgeCardHTML(b, v, got) {
     <div class="badge${ok ? ' on' : ''}">
       <span class="bi" aria-hidden="true">${b.ic}</span>
       <b>${b.t}</b>
-      <span class="small muted">${b.d}</span>
+      <span class="small muted">${typeof b.d === 'function' ? b.d() : b.d}</span>
       ${footer}
     </div>`;
 }
@@ -1082,7 +1162,7 @@ function checkBadges() {
       <div class="badge on wide">
         <span class="bi" aria-hidden="true">${b.ic}</span>
         <b>${b.t}</b>
-        <span class="small muted">${b.d}</span>
+        <span class="small muted">${typeof b.d === 'function' ? b.d() : b.d}</span>
       </div>`)
     .join('');
 

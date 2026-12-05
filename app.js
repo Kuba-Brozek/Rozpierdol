@@ -4203,13 +4203,23 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.28.0';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
    S.seenLog = numer ostatniego obejrzanego wydania (synchronizuje się z kontem, więc okno nie wyskakuje na każdym telefonie osobno).
    Po aktualizacji okno pokazuje wszystkie wydania, których ktoś jeszcze nie widział. */
 const CHANGELOG = [
+  {
+    id: 28,
+    v: '1.28.0',
+    t: 'Osiągnięcia w głównych bojach 🎯',
+    items: [
+      'Nowa kategoria osiągnięć: <b>Główne boje</b>, czyli wyciskanie na ławce, przysiad, martwy ciąg i wyciskanie nad głowę.',
+      'Progi ciężaru, np. „Wyciskanie na ławce: 100 kg” albo „Martwy ciąg: 180 kg”.',
+      'Poziomy „lepszy niż połowa”, „top 20%” i „top 5%”. Liczone szacunkowo z twojego 1RM w stosunku do masy ciała, według popularnych norm siłowych. Potrzebna jest płeć w profilu i wpisana waga.',
+    ],
+  },
   {
     id: 27,
     v: '1.27.0',
