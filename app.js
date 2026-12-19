@@ -1061,7 +1061,7 @@ function renderDieta() {
         </div>
         <div class="field">
           <label for="w-val">Waga (kg)</label>
-          <input type="number" id="w-val" inputmode="decimal" step="0.01" min="20" max="400"
+          <input type="text" id="w-val" inputmode="decimal" autocomplete="off" step="0.01" min="20" max="400"
             placeholder="${st ? fmt(st.cur, 1).replace(',', '.') : '80.0'}" required>
         </div>
         <button class="btn primary" type="submit">Zapisz</button>
@@ -1384,7 +1384,7 @@ function renderStart() {
 function editWeight(d) {
   const e = S.weights.find(x => x.d === d); if (!e) return;
   openSheet(dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), `
-    <div class="field"><label for="ew">Waga (kg)</label><input type="number" id="ew" inputmode="decimal" step="0.01" value="${e.w}"></div>
+    <div class="field"><label for="ew">Waga (kg)</label><input type="text" id="ew" inputmode="decimal" autocomplete="off" step="0.01" value="${e.w}"></div>
     <div class="btns"><button class="btn danger" type="button" id="ew-del">Usuń pomiar</button><button class="btn primary" type="button" id="ew-ok">Zapisz</button></div>`, b => {
     $('#ew-ok', b).onclick = () => { const w = num($('#ew', b).value); if (!w) return; setWeight(d, Math.round(w * 100) / 100); closeSheet(); renderDieta(); toast('Zapisano'); };
     $('#ew-del', b).onclick = () => { S.weights = S.weights.filter(x => x.d !== d); save(); closeSheet(); renderDieta(); toast('Usunięto pomiar'); };
@@ -2304,7 +2304,7 @@ function setsEditorHTML(e, prev, ei) {
         ${fs.map(F => { const k = fieldKey(ex, F.id), v = s[k], p = ph && hasVal(ph[k]) ? ph[k] : '';
           return F.text
             ? `<input type="text" inputmode="text" autocomplete="off" maxlength="12" data-si="${si}" data-f="${k}" data-text="1" value="${esc(v ?? '')}" placeholder="${esc(p)}" aria-label="${F.l} seria ${si + 1}" class="${s.done ? 'set-done' : ''}">`
-            : `<input type="number" inputmode="${F.im}" step="${F.step}" data-si="${si}" data-f="${k}" value="${v ?? ''}" placeholder="${p}" aria-label="${F.l} seria ${si + 1}${s.calc === k ? ' (wyliczone)' : ''}" class="${[s.done ? 'set-done' : '', s.calc === k ? 'calc' : ''].filter(Boolean).join(' ')}">`;
+            : `<input type="${F.im === 'decimal' ? 'text' : 'number'}" inputmode="${F.im}" autocomplete="off" step="${F.step}" data-si="${si}" data-f="${k}" value="${v == null ? '' : (F.im === 'decimal' ? String(v).replace('.', ',') : v)}" placeholder="${F.im === 'decimal' ? String(p).replace('.', ',') : p}" aria-label="${F.l} seria ${si + 1}${s.calc === k ? ' (wyliczone)' : ''}" class="${[s.done ? 'set-done' : '', s.calc === k ? 'calc' : ''].filter(Boolean).join(' ')}">`;
         }).join('')}
         ${delMode
           ? `<button class="check del" type="button" data-act="rmset" data-si="${si}" aria-label="Usuń serię ${si + 1}">✕</button>`
@@ -2978,7 +2978,7 @@ function measFormHTML(date, vals, idp) {
     <div class="meas-grid">${MEAS.filter(m => measActive().includes(m) || (vals && vals[m.k] != null)).map(m => {
       const ph = lastMeas(m.k, date);
       return `<div class="field"><label for="${idp}-${m.k}">${m.l} (${measUnit(m)})</label>
-        <input type="number" inputmode="decimal" step="0.1" min="0" id="${idp}-${m.k}" data-mk="${m.k}" value="${vals && vals[m.k] != null ? vals[m.k] : ''}" placeholder="${ph != null ? ph : ''}"></div>`;
+        <input type="text" inputmode="decimal" autocomplete="off" step="0.1" min="0" id="${idp}-${m.k}" data-mk="${m.k}" value="${vals && vals[m.k] != null ? vals[m.k] : ''}" placeholder="${ph != null ? ph : ''}"></div>`;
     }).join('')}</div>`;
 }
 function readMeasForm(root, idp) {
@@ -3811,7 +3811,7 @@ function renderWiecej() {
         </div>
       </div>
       <div class="add-weight" style="grid-template-columns:1fr 1fr">
-        <div class="field"><label for="p-h">Wzrost (m)</label><input type="number" id="p-h" inputmode="decimal" step="0.01" min="1" max="2.5" value="${p.height ?? ''}" placeholder="1.76"></div>
+        <div class="field"><label for="p-h">Wzrost (m)</label><input type="text" id="p-h" inputmode="decimal" autocomplete="off" step="0.01" min="1" max="2.5" value="${p.height ?? ''}" placeholder="1.76"></div>
         <div class="field"><label for="p-born">Rok urodzenia</label><input type="number" id="p-born" inputmode="numeric" step="1" min="1920" max="${new Date().getFullYear() - 10}" value="${p.born ?? ''}" placeholder="1998"></div>
       </div>
       <div class="field"><span class="lbl">Płeć</span>
@@ -3822,7 +3822,7 @@ function renderWiecej() {
       <div class="field"><span class="lbl">Cel</span>
         <div class="seg seg-full" role="group" aria-label="Cel">${Object.entries(GOALS).map(([v, g]) => `<button type="button" data-goal="${v}" aria-pressed="${goalType() === v}">${g.l}</button>`).join('')}</div></div>
       ${goalType() !== 'keep' ? `<div class="add-weight" style="grid-template-columns:1fr 1fr">
-        <div class="field"><label for="p-g">${goalType() === 'bulk' ? 'Ile kg przybrać' : 'Ile kg zrzucić'}</label><input type="number" id="p-g" inputmode="decimal" step="0.1" min="0" value="${p.goalLoss ?? ''}" placeholder="${goalType() === 'bulk' ? '5' : '10'}"></div>
+        <div class="field"><label for="p-g">${goalType() === 'bulk' ? 'Ile kg przybrać' : 'Ile kg zrzucić'}</label><input type="text" id="p-g" inputmode="decimal" autocomplete="off" step="0.1" min="0" value="${p.goalLoss ?? ''}" placeholder="${goalType() === 'bulk' ? '5' : '10'}"></div>
         <div class="field"><label for="p-rate">Tempo (kg/tydz.)</label><select id="p-rate">${(goalType() === 'bulk' ? [0.1, 0.25, 0.5] : [0.25, 0.5, 0.75, 1]).map(v => `<option value="${v}" ${(p.rate || (goalType() === 'bulk' ? 0.25 : 0.5)) === v ? 'selected' : ''}>${fmtN(v)}</option>`).join('')}</select></div>
       </div>` : ''}
       <div class="muted small" id="p-info"></div>
@@ -4203,7 +4203,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.28.0';
+const APP_VERSION = '1.28.1';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
@@ -4564,3 +4564,33 @@ if ('serviceWorker' in navigator) {
     document.body.appendChild(bar);
   });
 }
+
+/* ============ Pola liczb z ułamkiem (kg, waga, wymiary) ============
+   Są typu „text” z klawiaturą numeryczną, bo w polach typu „number” część przeglądarek
+   (Chrome na Androidzie, Samsung Internet, Safari z innym językiem) odrzuca przecinek.
+   Tu pilnujemy, żeby dało się wpisać tylko cyfry i jeden przecinek albo kropkę. */
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.matches || !el.matches('input[type="text"][inputmode="decimal"]')) {
+    return;
+  }
+
+  const before = el.value;
+  let clean = before.replace(/[^\d.,]/g, '');
+
+  // zostaw tylko pierwszy separator
+  const sep = clean.search(/[.,]/);
+  if (sep !== -1) {
+    clean = clean.slice(0, sep + 1) + clean.slice(sep + 1).replace(/[.,]/g, '');
+  }
+
+  if (clean !== before) {
+    const pos = Math.max(0, (el.selectionStart || clean.length) - (before.length - clean.length));
+    el.value = clean;
+    try {
+      el.setSelectionRange(pos, pos);
+    } catch (err) {
+      // niektóre przeglądarki nie pozwalają ustawić kursora — trudno
+    }
+  }
+}, true);
