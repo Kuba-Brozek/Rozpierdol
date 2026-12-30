@@ -1824,8 +1824,15 @@ const PR_KINDS = {
   dist: { l: 'Najdłuższy dystans', s: 'najdłuższy dystans', f: r => `${fmtN(r.v)} km` },
   time: { l: 'Najdłuższy czas', s: 'najdłuższy czas', f: r => `${fmtN(r.v)} min` },
 };
+// czy wynik a jest lepszy od b; przy najcięższej serii i równym ciężarze wygrywa więcej powtórzeń (50×7 > 50×4)
+function prBetter(k, a, b) {
+  if (a.v !== b.v) {
+    return a.v > b.v;
+  }
+  return k === 'w' && ((a.s && a.s.b) || 0) > ((b.s && b.s.b) || 0);
+}
 function bestsOf(ex, sets) {
-  const out = {}, put = (k, v, s) => { if (v > 0 && (!out[k] || v > out[k].v)) out[k] = { v, s }; };
+  const out = {}, put = (k, v, s) => { if (v > 0 && (!out[k] || prBetter(k, { v, s }, out[k]))) out[k] = { v, s }; };
   let vol = 0;
   sets.filter(filled).forEach(s => {
     if (isCardio(ex)) { put('dist', s.b || 0, s); put('time', s.a || 0, s); return; }
@@ -1842,8 +1849,8 @@ function prTimeline() {
   [...S.workouts].sort((a, b) => a.start - b.start).forEach(w => w.ex.forEach(e => {
     const b = bestsOf(EXMAP[e.id], e.sets), cur = best[e.id] || (best[e.id] = {});
     for (const k in b) {
-      if (cur[k] && b[k].v > cur[k].v && !PR_KINDS[k].quiet) (byW[w.id] = byW[w.id] || []).push({ id: e.id, k, cur: b[k], prev: cur[k] });
-      if (!cur[k] || b[k].v > cur[k].v) cur[k] = Object.assign({ date: w.date, wid: w.id }, b[k]);
+      if (cur[k] && prBetter(k, b[k], cur[k]) && !PR_KINDS[k].quiet) (byW[w.id] = byW[w.id] || []).push({ id: e.id, k, cur: b[k], prev: cur[k] });
+      if (!cur[k] || prBetter(k, b[k], cur[k])) cur[k] = Object.assign({ date: w.date, wid: w.id }, b[k]);
     }
   }));
   return { best, byW };
@@ -4453,7 +4460,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.29.1';
+const APP_VERSION = '1.29.2';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
