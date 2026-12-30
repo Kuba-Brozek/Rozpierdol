@@ -1866,15 +1866,182 @@ function showRecords() {
     .sort((a, b) => a.last < b.last ? 1 : -1);
   openSheet('🏆 Rekordy osobiste', rows.length ? `
     <p class="muted small" style="margin:0">Najlepsze wyniki z całej historii. Szacowany 1RM liczony z serii do 12 powtórzeń.</p>
+    <button class="btn block" type="button" id="rec-share">📸 Karta maksów do udostępnienia</button>
     <div class="list">${rows.map(({ id, r, last }) => {
       const parts = ['w', 'e1rm', 'reps', 'dist', 'time'].filter(k => r[k]).map(k => k === 'e1rm' ? '1RM ≈ ' + PR_KINDS[k].f(r[k]) : PR_KINDS[k].f(r[k]));
       return `<button class="li" type="button" data-ex="${esc(id)}">${thumbHTML(EXMAP[id])}<div class="grow"><div class="t">${esc(exName(EXMAP[id]))}</div><div class="s num">${parts.join(' · ')}</div></div><div class="r small muted">${dayLabel(last)}</div></button>`;
     }).join('')}</div>` : '<div class="card empty"><span>Zapisz pierwszy trening z wpisanymi seriami, a tu pojawią się twoje najlepsze wyniki.</span></div>', b => {
     b.addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { showExercise(x.dataset.ex); SHEET_BACK = showRecords; } });
+    const sh = $('#rec-share', b); if (sh) sh.onclick = shareMaxes;
   });
 }
 const volume = w => w.ex.reduce((sum, e) => isCardio(EXMAP[e.id]) ? sum : sum + e.sets.reduce((s, x) => s + (x.a || 0) * (x.b || 0), 0), 0);
 const durMin = w => w.end ? Math.max(1, Math.round((w.end - w.start) / 60000)) : null;
+
+/* ============ Karty do zrzutu ekranu (podsumowanie treningu, maksy) ============
+   Pełny ekran z jedną zgrabną kartą, żeby zrobić screena i komuś wysłać.
+   Zamyka się ✕ albo stuknięciem obok karty. */
+function shareCard(inner, dense) {
+  const old = document.getElementById('share');
+  if (old) {
+    old.remove();
+  }
+
+  const el = document.createElement('div');
+  el.id = 'share';
+  el.innerHTML = `
+    <div class="shc${dense ? ' dense' : ''}">${inner}
+      <div class="shc-foot">
+        <img src="icons/icon-192.png" alt="" width="18" height="18">
+        <span>Rozpierdol</span>
+      </div>
+    </div>
+    <p class="share-hint small">Zrób zrzut ekranu i wyślij</p>
+    <button class="share-x" type="button">✕ Zamknij</button>`;
+  document.body.appendChild(el);
+
+  const close = () => {
+    el.classList.add('hide');
+    setTimeout(() => el.remove(), 250);
+  };
+  el.addEventListener('click', e => {
+    if (e.target.closest('.share-x') || !e.target.closest('.shc')) {
+      close();
+    }
+  });
+}
+
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+const shcWho = () => S.profile && S.profile.name ? esc(S.profile.name) : '';
+
+function shareWorkout(id) {
+  const w = S.workouts.find(x => x.id === id);
+  if (!w) {
+    return;
+  }
+
+  const prs = prTimeline().byW[id] || [];
+  const prIds = new Set(prs.map(p => p.id));
+  const sets = w.ex.reduce((sum, e) => sum + e.sets.filter(filled).length, 0);
+  const mins = durMin(w);
+  const vol = volume(w);
+  const who = shcWho();
+
+  const stat = (v, k) => `<div class="shc-stat"><b class="num">${v}</b><span>${k}</span></div>`;
+
+  const rows = w.ex.map(e => {
+    const ex = EXMAP[e.id];
+    const pr = prIds.has(e.id) ? '<span class="shc-pr" title="Rekord">🏆</span>' : '';
+    return `
+      <li>
+        <span class="shc-n">${esc(exName(ex))}${pr}</span>
+        <span class="shc-s num">${setsSummary(ex, e.sets)}</span>
+      </li>`;
+  }).join('');
+
+  shareCard(`
+    <div class="shc-head">
+      <span class="shc-kicker">${who ? who + ' · ' : ''}Trening</span>
+      <h2>${cap1(dayLabel(w.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
+      ${w.planName ? `<span class="shc-sub">${esc(w.planName)}</span>` : ''}
+    </div>
+    <div class="shc-stats">
+      ${mins && mins < 600 ? stat(mins, 'min') : ''}
+      ${stat(w.ex.length, plural(w.ex.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń').replace(/^\S+ /, ''))}
+      ${stat(sets, plural(sets, 'seria', 'serie', 'serii').replace(/^\S+ /, ''))}
+      ${vol ? stat(fmt(vol, 0), 'kg objętości') : ''}
+    </div>
+    <ol class="shc-list">${rows}</ol>
+    ${prIds.size ? `<p class="shc-note">🏆 Rekordy pobite w ${prIds.size} ${prIds.size === 1 ? 'ćwiczeniu' : 'ćwiczeniach'}</p>` : ''}`, w.ex.length > 7);
+}
+
+function shareMaxes() {
+  const { best } = prTimeline();
+  const liftOf = {};
+  if (typeof LIFTS !== 'undefined') {
+    LIFTS.forEach(L => L.ids.forEach(i => { liftOf[i] = L; }));
+  }
+
+  // główne boje: po jednym kafelku na bój (najlepszy z jego wariantów)
+  const big = [];
+  if (typeof LIFTS !== 'undefined') {
+    LIFTS.forEach(L => {
+      let top = null;
+      L.ids.forEach(i => {
+        const r = best[i];
+        if (r && r.w && (!top || r.w.v > top.w.v)) {
+          top = r;
+        }
+      });
+      if (top) {
+        big.push({ L, r: top });
+      }
+    });
+  }
+
+  const rest = Object.entries(best)
+    .filter(([id, r]) => EXMAP[id] && !liftOf[id] && (r.w || r.reps || r.dist || r.time))
+    .map(([id, r]) => {
+      const ex = EXMAP[id];
+      let main = '';
+      let side = '';
+      let sort = 0;
+      if (r.w) {
+        main = PR_KINDS.w.f(r.w);
+        side = r.e1rm ? '1RM ≈ ' + PR_KINDS.e1rm.f(r.e1rm) : '';
+        sort = 3000 + (r.e1rm ? r.e1rm.v : r.w.v);
+      } else if (r.dist) {
+        main = PR_KINDS.dist.f(r.dist);
+        side = r.time ? PR_KINDS.time.f(r.time) : '';
+        sort = 1000 + r.dist.v;
+      } else if (r.time) {
+        main = PR_KINDS.time.f(r.time);
+        sort = 1000 + r.time.v / 100;
+      } else {
+        main = PR_KINDS.reps.f(r.reps);
+        sort = 2000 + r.reps.v;
+      }
+      return { name: exName(ex), main, side, sort };
+    })
+    .sort((a, b) => b.sort - a.sort);
+
+  const LIMIT = 16;
+  const shown = rest.slice(0, LIMIT);
+  const more = rest.length - shown.length;
+  const who = shcWho();
+
+  if (!big.length && !rest.length) {
+    toast('Najpierw zapisz trening z wpisanymi seriami');
+    return;
+  }
+
+  const bigHTML = big.length ? `
+    <div class="shc-big">${big.map(({ L, r }) => `
+      <div class="shc-lift">
+        <span class="shc-lift-n">${L.ic} ${esc(L.n)}</span>
+        <b class="num">${fmtN(r.w.v)}<small> kg</small></b>
+        <span class="shc-lift-s num">${r.w.s && hasVal(r.w.s.b) ? '× ' + fmtN(r.w.s.b) : ''}${r.e1rm ? ' · 1RM ≈ ' + PR_KINDS.e1rm.f(r.e1rm) : ''}</span>
+      </div>`).join('')}
+    </div>` : '';
+
+  const listHTML = shown.length ? `
+    <ol class="shc-list shc-max">${shown.map(x => `
+      <li>
+        <span class="shc-n">${esc(x.name)}</span>
+        <span class="shc-m num"><b>${x.main}</b>${x.side ? `<span>${x.side}</span>` : ''}</span>
+      </li>`).join('')}
+    </ol>
+    ${more > 0 ? `<p class="shc-note">i jeszcze ${plural(more, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}</p>` : ''}` : '';
+
+  shareCard(`
+    <div class="shc-head">
+      <span class="shc-kicker">${who ? who + ' · ' : ''}Rekordy osobiste</span>
+      <h2>Moje maksy</h2>
+      <span class="shc-sub">stan na ${dayLabel(today(), { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+    </div>
+    ${bigHTML}
+    ${listHTML}`, shown.length + big.length > 10);
+}
 
 /* ---- przytrzymaj i przeciągnij: zmiana kolejności na liście ---- */
 const DRAG = { on: false, until: 0 };
@@ -2755,12 +2922,14 @@ function showWorkout(id) {
     <div class="list">${w.ex.map(e => { const ex = EXMAP[e.id]; return `<button class="li" type="button" data-hex="${esc(e.id)}">${thumbHTML(ex)}<div class="grow"><div class="t">${esc(exName(ex))}</div><div class="s num">${setsSummary(ex, e.sets)}</div>${prLine(e.id)}</div><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
     <p class="muted small" style="margin:0">Stuknij ćwiczenie, żeby zobaczyć jego historię.</p>
     ${w.planName ? `<p class="muted small" style="margin:0">Według planu: <b>${esc(w.planName)}</b></p>` : ''}
+    <button class="btn block" type="button" id="wd-share">📸 Karta do udostępnienia</button>
     <button class="btn primary block" type="button" id="wd-edit">Edytuj trening</button>
     <div class="btns">
       <button class="btn" type="button" id="wd-plan">Zapisz jako plan</button>
       <button class="btn danger" type="button" id="wd-del">Usuń trening</button>
     </div>`, b => {
     $('#wd-edit', b).onclick = () => editWorkout(id);
+    $('#wd-share', b).onclick = () => shareWorkout(id);
     b.addEventListener('click', ev => {
       const x = ev.target.closest('[data-hex]');
       if (!x) {
@@ -4203,13 +4372,23 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.28.1';
+const APP_VERSION = '1.29.0';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
    S.seenLog = numer ostatniego obejrzanego wydania (synchronizuje się z kontem, więc okno nie wyskakuje na każdym telefonie osobno).
    Po aktualizacji okno pokazuje wszystkie wydania, których ktoś jeszcze nie widział. */
 const CHANGELOG = [
+  {
+    id: 29,
+    v: '1.29.0',
+    t: 'Karty do udostępnienia 📸',
+    items: [
+      '<b>Karta treningu</b>: w zapisanym treningu stuknij „📸 Karta do udostępnienia”. Pokaże się zgrabne podsumowanie z ćwiczeniami, seriami, czasem i rekordami, gotowe do zrzutu ekranu.',
+      '<b>Karta maksów</b>: w Rekordach stuknij „📸 Karta maksów do udostępnienia”. Na górze główne boje, niżej najlepsze wyniki z pozostałych ćwiczeń.',
+      'Jeśli w profilu jest imię, pojawi się na karcie.',
+    ],
+  },
   {
     id: 28,
     v: '1.28.0',
