@@ -2130,3 +2130,5 @@ html, body { overscroll-behavior-y: contain; }
 .shc-lift { position: relative; }
 .shc-lift .shc-star { position: absolute; top: 6px; right: 8px; padding: 0; }
 .shc-lift:has(.shc-star) .shc-lift-n { padding-right: 20px; }
+.shc [data-hid] { cursor: pointer; }
+#share:not(:has(.shc-star)) .shc [data-hid]:active { background: var(--surface-2); }

@@ -1879,7 +1879,7 @@ function showRecords() {
       return `<button class="li" type="button" data-ex="${esc(id)}">${thumbHTML(EXMAP[id])}<div class="grow"><div class="t">${esc(exName(EXMAP[id]))}</div><div class="s num">${parts.join(' · ')}</div></div><div class="r small muted">${dayLabel(last)}</div></button>`;
     }).join('')}</div>` : '<div class="card empty"><span>Zapisz pierwszy trening z wpisanymi seriami, a tu pojawią się twoje najlepsze wyniki.</span></div>', b => {
     b.addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { showExercise(x.dataset.ex); SHEET_BACK = showRecords; } });
-    const sh = $('#rec-share', b); if (sh) sh.onclick = shareMaxes;
+    const sh = $('#rec-share', b); if (sh) sh.onclick = () => shareMaxes();
   });
 }
 const volume = w => w.ex.reduce((sum, e) => isCardio(EXMAP[e.id]) ? sum : sum + e.sets.reduce((s, x) => s + (x.a || 0) * (x.b || 0), 0), 0);
@@ -2079,7 +2079,7 @@ function shareMaxes(edit = false) {
       ? `${x.r.w.s && hasVal(x.r.w.s.b) ? '× ' + fmtN(x.r.w.s.b) : ''}${x.r.e1rm ? ' · 1RM ≈ ' + PR_KINDS.e1rm.f(x.r.e1rm) : ''}`
       : esc(x.side);
     return `
-      <div class="shc-lift">
+      <div class="shc-lift" data-hid="${esc(x.id)}">
         <span class="shc-lift-n">${esc(x.name)}</span>
         <b class="num">${big}</b>
         <span class="shc-lift-s num">${sub}</span>
@@ -2093,7 +2093,7 @@ function shareMaxes(edit = false) {
 
   const listHTML = rest.length ? `
     <ol class="shc-list shc-max">${rest.map(x => `
-      <li>
+      <li data-hid="${esc(x.id)}">
         <span class="shc-n">${esc(x.name)}</span>
         <span class="shc-m num"><b>${x.main}</b>${x.side ? `<span>${x.side}</span>` : ''}</span>
         ${star(x.id, false)}
@@ -2124,6 +2124,18 @@ function shareMaxes(edit = false) {
       }
       if (e.target.closest('[data-fav-mode]')) {
         shareMaxes(!edit);
+        return true;
+      }
+      const row = !edit && e.target.closest('[data-hid]');
+      if (row) {
+        // historia ćwiczenia; „wstecz” wraca do Rekordów z otwartą kartą maksów
+        const id = row.dataset.hid;
+        closeShareCard();
+        showExHistory(id);
+        SHEET_BACK = () => {
+          showRecords();
+          shareMaxes();
+        };
         return true;
       }
       return false;
@@ -4460,7 +4472,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.29.2';
+const APP_VERSION = '1.29.3';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
