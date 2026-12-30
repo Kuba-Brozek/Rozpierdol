@@ -2117,3 +2117,16 @@ html, body { overscroll-behavior-y: contain; }
 .shc.dense .shc-list li::before { font-size: 12px; }
 .shc.dense .shc-lift { padding: 7px 12px; }
 .shc.dense .shc-lift b { font-size: 22px; }
+/* karta maksów: przyciski pod kartą, gwiazdki ulubionych, przeciąganie w dół */
+#share { overscroll-behavior: contain; }
+.share-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.share-fav.on { background: var(--accent); color: var(--accent-fg); }
+.shc-star {
+  border: 0; background: none; padding: 0 0 0 8px; cursor: pointer;
+  font-size: 20px; line-height: 1; color: var(--muted);
+}
+.shc-star.on { color: var(--star, #f5b301); }
+.shc-max li { grid-template-columns: 20px 1fr auto auto; }
+.shc-lift { position: relative; }
+.shc-lift .shc-star { position: absolute; top: 6px; right: 8px; padding: 0; }
+.shc-lift:has(.shc-star) .shc-lift-n { padding-right: 20px; }

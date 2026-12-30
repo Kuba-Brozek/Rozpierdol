@@ -268,7 +268,7 @@ function scrollsSideways(el) {
       || DRAG.on
       || !$('#sheet').hidden
       || !order.includes(UI.tab)
-      || document.querySelector('#wdone, #policy, #auth, #lock, #splash')
+      || document.querySelector('#wdone, #share, #policy, #auth, #lock, #splash')
       || e.target.closest(TAB_SWIPE_SKIP)
       || scrollsSideways(e.target);
   };
@@ -417,7 +417,7 @@ const PTR_TRIGGER = 70; // od tej odległości puszczenie odświeża
     || window.scrollY > 0
     || DRAG.on
     || !$('#sheet').hidden
-    || document.querySelector('#wdone, #policy, #auth, #lock, #splash')
+    || document.querySelector('#wdone, #share, #policy, #auth, #lock, #splash')
     || e.target.closest(PTR_SKIP);
 
   // treść ekranu jedzie lekko w dół za palcem
@@ -1866,7 +1866,7 @@ function showRecords() {
     .sort((a, b) => a.last < b.last ? 1 : -1);
   openSheet('🏆 Rekordy osobiste', rows.length ? `
     <p class="muted small" style="margin:0">Najlepsze wyniki z całej historii. Szacowany 1RM liczony z serii do 12 powtórzeń.</p>
-    <button class="btn block" type="button" id="rec-share">📸 Karta maksów do udostępnienia</button>
+    <button class="btn block" type="button" id="rec-share">📸 Karta maksów</button>
     <div class="list">${rows.map(({ id, r, last }) => {
       const parts = ['w', 'e1rm', 'reps', 'dist', 'time'].filter(k => r[k]).map(k => k === 'e1rm' ? '1RM ≈ ' + PR_KINDS[k].f(r[k]) : PR_KINDS[k].f(r[k]));
       return `<button class="li" type="button" data-ex="${esc(id)}">${thumbHTML(EXMAP[id])}<div class="grow"><div class="t">${esc(exName(EXMAP[id]))}</div><div class="s num">${parts.join(' · ')}</div></div><div class="r small muted">${dayLabel(last)}</div></button>`;
@@ -1881,14 +1881,22 @@ const durMin = w => w.end ? Math.max(1, Math.round((w.end - w.start) / 60000)) :
 /* ============ Karty do zrzutu ekranu (podsumowanie treningu, maksy) ============
    Pełny ekran z jedną zgrabną kartą, żeby zrobić screena i komuś wysłać.
    Zamyka się ✕ albo stuknięciem obok karty. */
-function shareCard(inner, dense) {
-  const old = document.getElementById('share');
-  if (old) {
-    old.remove();
+// opts.extra — dodatkowe przyciski pod kartą; opts.onClick(e) — własne stuknięcia w karcie.
+// Jeśli karta już jest otwarta, podmieniamy tylko jej treść (bez animacji, z zachowaniem przewinięcia).
+function shareCard(inner, dense, opts = {}) {
+  let el = document.getElementById('share');
+  const reuse = !!el && !el.classList.contains('hide');
+  if (el && !reuse) {
+    el.remove();
+  }
+  if (!reuse) {
+    el = document.createElement('div');
+    el.id = 'share';
+    document.body.appendChild(el);
+    wireShareCard(el);
   }
 
-  const el = document.createElement('div');
-  el.id = 'share';
+  const scroll = el.scrollTop;
   el.innerHTML = `
     <div class="shc${dense ? ' dense' : ''}">${inner}
       <div class="shc-foot">
@@ -1896,21 +1904,75 @@ function shareCard(inner, dense) {
         <span>Rozpierdol</span>
       </div>
     </div>
-    <p class="share-hint small">Zrób zrzut ekranu i wyślij</p>
-    <button class="share-x" type="button">✕ Zamknij</button>`;
-  document.body.appendChild(el);
-
-  const close = () => {
-    el.classList.add('hide');
-    setTimeout(() => el.remove(), 250);
-  };
-  el.addEventListener('click', e => {
-    if (e.target.closest('.share-x') || !e.target.closest('.shc')) {
-      close();
-    }
-  });
+    <p class="share-hint small">${opts.hint || 'Zrób zrzut ekranu i wyślij · przeciągnij w dół, żeby zamknąć'}</p>
+    <div class="share-btns">
+      ${opts.extra || ''}
+      <button class="share-x" type="button">✕ Zamknij</button>
+    </div>`;
+  el.scrollTop = scroll;
+  el._onClick = opts.onClick || null;
 }
 
+function closeShareCard() {
+  const el = document.getElementById('share');
+  if (!el || el.classList.contains('hide')) {
+    return;
+  }
+  el.classList.add('hide');
+  setTimeout(() => el.remove(), 250);
+}
+
+function wireShareCard(el) {
+  el.addEventListener('click', e => {
+    if (el._onClick && el._onClick(e) === true) {
+      return;
+    }
+    if (e.target.closest('.share-x') || !e.target.closest('.shc, .share-btns, .share-hint')) {
+      closeShareCard();
+    }
+  });
+
+  // przeciągnięcie w dół (gdy ekran jest przewinięty na samą górę) zamyka kartę
+  let y0 = null;
+  let dy = 0;
+  el.addEventListener('touchstart', e => {
+    y0 = el.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (y0 === null) {
+      return;
+    }
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) {
+      el.style.transform = '';
+      el.style.opacity = '';
+      return;
+    }
+    e.preventDefault();
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${dy * 0.8}px)`;
+    el.style.opacity = String(Math.max(0.3, 1 - dy / 500));
+  }, { passive: false });
+  const end = () => {
+    if (y0 === null) {
+      return;
+    }
+    y0 = null;
+    el.style.transition = 'transform .22s ease, opacity .22s ease';
+    if (dy > 110) {
+      el.style.transform = `translateY(${innerHeight}px)`;
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 220);
+    } else {
+      el.style.transform = '';
+      el.style.opacity = '';
+    }
+    dy = 0;
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+}
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 const shcWho = () => S.profile && S.profile.name ? esc(S.profile.name) : '';
 
@@ -1955,34 +2017,13 @@ function shareWorkout(id) {
     ${prIds.size ? `<p class="shc-note">🏆 Rekordy pobite w ${prIds.size} ${prIds.size === 1 ? 'ćwiczeniu' : 'ćwiczeniach'}</p>` : ''}`, w.ex.length > 7);
 }
 
-function shareMaxes() {
+// Karta maksów: wszystkie ćwiczenia z rekordami. Ulubione (S.maxFav, wybiera użytkownik) są na górze
+// jako duże kafelki. Gwiazdki do wybierania widać tylko w trybie „Ulubione”, żeby nie psuły zrzutu.
+function maxRows() {
   const { best } = prTimeline();
-  const liftOf = {};
-  if (typeof LIFTS !== 'undefined') {
-    LIFTS.forEach(L => L.ids.forEach(i => { liftOf[i] = L; }));
-  }
-
-  // główne boje: po jednym kafelku na bój (najlepszy z jego wariantów)
-  const big = [];
-  if (typeof LIFTS !== 'undefined') {
-    LIFTS.forEach(L => {
-      let top = null;
-      L.ids.forEach(i => {
-        const r = best[i];
-        if (r && r.w && (!top || r.w.v > top.w.v)) {
-          top = r;
-        }
-      });
-      if (top) {
-        big.push({ L, r: top });
-      }
-    });
-  }
-
-  const rest = Object.entries(best)
-    .filter(([id, r]) => EXMAP[id] && !liftOf[id] && (r.w || r.reps || r.dist || r.time))
+  return Object.entries(best)
+    .filter(([id, r]) => EXMAP[id] && (r.w || r.reps || r.dist || r.time))
     .map(([id, r]) => {
-      const ex = EXMAP[id];
       let main = '';
       let side = '';
       let sort = 0;
@@ -2001,37 +2042,56 @@ function shareMaxes() {
         main = PR_KINDS.reps.f(r.reps);
         sort = 2000 + r.reps.v;
       }
-      return { name: exName(ex), main, side, sort };
+      return { id, r, name: exName(EXMAP[id]), main, side, sort };
     })
     .sort((a, b) => b.sort - a.sort);
+}
 
-  const LIMIT = 16;
-  const shown = rest.slice(0, LIMIT);
-  const more = rest.length - shown.length;
-  const who = shcWho();
-
-  if (!big.length && !rest.length) {
+function shareMaxes(edit = false) {
+  const rows = maxRows();
+  if (!rows.length) {
     toast('Najpierw zapisz trening z wpisanymi seriami');
     return;
   }
 
-  const bigHTML = big.length ? `
-    <div class="shc-big">${big.map(({ L, r }) => `
-      <div class="shc-lift">
-        <span class="shc-lift-n">${L.ic} ${esc(L.n)}</span>
-        <b class="num">${fmtN(r.w.v)}<small> kg</small></b>
-        <span class="shc-lift-s num">${r.w.s && hasVal(r.w.s.b) ? '× ' + fmtN(r.w.s.b) : ''}${r.e1rm ? ' · 1RM ≈ ' + PR_KINDS.e1rm.f(r.e1rm) : ''}</span>
-      </div>`).join('')}
-    </div>` : '';
+  const favIds = (S.maxFav || []).filter(id => rows.some(x => x.id === id));
+  const favs = favIds.map(id => rows.find(x => x.id === id));
+  const rest = rows.filter(x => !favIds.includes(x.id));
+  const who = shcWho();
 
-  const listHTML = shown.length ? `
-    <ol class="shc-list shc-max">${shown.map(x => `
+  const star = (id, on) => edit
+    ? `<button class="shc-star${on ? ' on' : ''}" type="button" data-fav="${esc(id)}" aria-label="${on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}">${on ? '★' : '☆'}</button>`
+    : '';
+
+  // duży kafelek: przy ciężarze sam ciężar dużą liczbą, pod spodem powtórzenia i 1RM
+  const tile = x => {
+    const big = x.r.w
+      ? `${fmtN(x.r.w.v)}<small> kg</small>`
+      : esc(x.main);
+    const sub = x.r.w
+      ? `${x.r.w.s && hasVal(x.r.w.s.b) ? '× ' + fmtN(x.r.w.s.b) : ''}${x.r.e1rm ? ' · 1RM ≈ ' + PR_KINDS.e1rm.f(x.r.e1rm) : ''}`
+      : esc(x.side);
+    return `
+      <div class="shc-lift">
+        <span class="shc-lift-n">${esc(x.name)}</span>
+        <b class="num">${big}</b>
+        <span class="shc-lift-s num">${sub}</span>
+        ${star(x.id, true)}
+      </div>`;
+  };
+
+  const bigHTML = favs.length
+    ? `<div class="shc-big">${favs.map(tile).join('')}</div>`
+    : '';
+
+  const listHTML = rest.length ? `
+    <ol class="shc-list shc-max">${rest.map(x => `
       <li>
         <span class="shc-n">${esc(x.name)}</span>
         <span class="shc-m num"><b>${x.main}</b>${x.side ? `<span>${x.side}</span>` : ''}</span>
+        ${star(x.id, false)}
       </li>`).join('')}
-    </ol>
-    ${more > 0 ? `<p class="shc-note">i jeszcze ${plural(more, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}</p>` : ''}` : '';
+    </ol>` : '';
 
   shareCard(`
     <div class="shc-head">
@@ -2040,7 +2100,28 @@ function shareMaxes() {
       <span class="shc-sub">stan na ${dayLabel(today(), { day: 'numeric', month: 'long', year: 'numeric' })}</span>
     </div>
     ${bigHTML}
-    ${listHTML}`, shown.length + big.length > 10);
+    ${listHTML}`, rows.length > 10, {
+    hint: edit
+      ? 'Stuknij gwiazdkę, żeby przypiąć ćwiczenie na górze karty'
+      : (favs.length ? '' : 'Przypnij swoje ulubione ćwiczenia na górze przyciskiem ⭐ Ulubione · ') + 'przeciągnij w dół, żeby zamknąć',
+    extra: `<button class="share-x share-fav${edit ? ' on' : ''}" type="button" data-fav-mode>${edit ? '✓ Gotowe' : '⭐ Ulubione'}</button>`,
+    onClick: e => {
+      const st = e.target.closest('[data-fav]');
+      if (st) {
+        const id = st.dataset.fav;
+        const list = S.maxFav || [];
+        S.maxFav = list.includes(id) ? list.filter(x => x !== id) : list.concat(id);
+        save();
+        shareMaxes(true);
+        return true;
+      }
+      if (e.target.closest('[data-fav-mode]')) {
+        shareMaxes(!edit);
+        return true;
+      }
+      return false;
+    },
+  });
 }
 
 /* ---- przytrzymaj i przeciągnij: zmiana kolejności na liście ---- */
@@ -2922,7 +3003,7 @@ function showWorkout(id) {
     <div class="list">${w.ex.map(e => { const ex = EXMAP[e.id]; return `<button class="li" type="button" data-hex="${esc(e.id)}">${thumbHTML(ex)}<div class="grow"><div class="t">${esc(exName(ex))}</div><div class="s num">${setsSummary(ex, e.sets)}</div>${prLine(e.id)}</div><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>
     <p class="muted small" style="margin:0">Stuknij ćwiczenie, żeby zobaczyć jego historię.</p>
     ${w.planName ? `<p class="muted small" style="margin:0">Według planu: <b>${esc(w.planName)}</b></p>` : ''}
-    <button class="btn block" type="button" id="wd-share">📸 Karta do udostępnienia</button>
+    <button class="btn block" type="button" id="wd-share">📸 Karta treningu</button>
     <button class="btn primary block" type="button" id="wd-edit">Edytuj trening</button>
     <div class="btns">
       <button class="btn" type="button" id="wd-plan">Zapisz jako plan</button>
@@ -4372,7 +4453,7 @@ document.addEventListener('focusout', e => {
      - MINOR (1.14.x → 1.15.0): nowe funkcje — z wpisem w „Co nowego” (pole v = ta wersja),
      - MAJOR (1.x → 2.0.0): duże przebudowy.
    Podbijaj przy każdym wydaniu. Skrót z build.ps1 (nazwa schowka) zostaje jako numer kompilacji. */
-const APP_VERSION = '1.29.0';
+const APP_VERSION = '1.29.1';
 
 /* ============ Co nowego ============
    Lista zmian, najnowsze na górze. Przy nowym wydaniu dopisz wpis z kolejnym numerem (id) i wersją (v).
@@ -4384,8 +4465,8 @@ const CHANGELOG = [
     v: '1.29.0',
     t: 'Karty do udostępnienia 📸',
     items: [
-      '<b>Karta treningu</b>: w zapisanym treningu stuknij „📸 Karta do udostępnienia”. Pokaże się zgrabne podsumowanie z ćwiczeniami, seriami, czasem i rekordami, gotowe do zrzutu ekranu.',
-      '<b>Karta maksów</b>: w Rekordach stuknij „📸 Karta maksów do udostępnienia”. Na górze główne boje, niżej najlepsze wyniki z pozostałych ćwiczeń.',
+      '<b>Karta treningu</b>: w zapisanym treningu stuknij „📸 Karta treningu”. Pokaże się zgrabne podsumowanie z ćwiczeniami, seriami, czasem i rekordami, gotowe do zrzutu ekranu.',
+      '<b>Karta maksów</b>: w Rekordach stuknij „📸 Karta maksów”. Są na niej wszystkie ćwiczenia z rekordami, a przyciskiem ⭐ Ulubione przypinasz na górze te, które są dla ciebie ważne.',
       'Jeśli w profilu jest imię, pojawi się na karcie.',
     ],
   },
